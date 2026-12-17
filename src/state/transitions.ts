@@ -9,9 +9,8 @@ import {
 import { MAX_ACTIONS } from '../domain/constants';
 import { dateKey } from '../domain/dates';
 import {
-  applyFill,
-  clampFuel,
-  fuelAfterElapsed,
+  computeFuel,
+  fuelAtDayEnd,
   getNewAlerts,
   nextAlertState,
 } from '../domain/fuel';
@@ -25,63 +24,66 @@ import type {
 } from '../domain/types';
 
 /**
- * Move the tank forward to `now`: burn fuel continuously, backfill daily
- * history, and arm any alerts whose thresholds were crossed.
+ * Move the tank forward to `now`: recompute fuel from task compliance,
+ * backfill daily history, and arm any alerts whose thresholds were crossed.
  */
 export function advanceTo(state: AppState, now: number): AppState {
   if (now <= state.lastUpdated) return state;
 
-  const nextFuel = fuelAfterElapsed(state.fuel, now - state.lastUpdated);
-  const alerts = nextAlertState(state.alerts, state.fuel, nextFuel);
+  const fuel = computeFuel(state.actions, state.logs, state.startedAt, now);
+  const alerts = nextAlertState(state.alerts, state.fuel, fuel);
   let history = backfillHistory(
     state.history,
     state.lastUpdated,
-    state.fuel,
     now,
-    nextFuel,
+    (dayStart) => fuelAtDayEnd(state.actions, state.logs, state.startedAt, dayStart),
+    fuel,
   );
   history = pruneHistory(history, now);
 
   return {
     ...state,
-    fuel: nextFuel,
+    fuel,
     lastUpdated: now,
     alerts,
     history,
   };
 }
 
-/** Log one completion of an action and add its fuel to the tank. */
+/** Recompute fuel after logs or task configuration change. */
+function recomputeFuel(state: AppState, now: number): AppState {
+  const fuel = computeFuel(state.actions, state.logs, state.startedAt, now);
+  const alerts = nextAlertState(state.alerts, state.fuel, fuel);
+  const history = upsertHistory(state.history, dateKey(now), fuel);
+  return {
+    ...state,
+    fuel,
+    alerts,
+    history,
+  };
+}
+
+/** Log one required completion of an action. */
 export function logActionAt(state: AppState, actionId: string, now: number): AppState {
   const advanced = advanceTo(state, now);
   const action = advanced.actions.find((item) => item.id === actionId);
   if (!action || !action.enabled) return advanced;
 
-  const fuel = applyFill(advanced.fuel, action.fuel);
-  const alerts = nextAlertState(advanced.alerts, advanced.fuel, fuel);
   const log = {
     id: `${actionId}-${now}-${advanced.logs.length}`,
     actionId,
     at: now,
   };
-  const logs = [...advanced.logs, log];
-  const history = upsertHistory(advanced.history, dateKey(now), fuel);
 
-  return {
-    ...advanced,
-    fuel,
-    alerts,
-    logs,
-    history,
-  };
+  return recomputeFuel({ ...advanced, logs: [...advanced.logs, log] }, now);
 }
 
 export function applyPresetInState(state: AppState, preset: PresetId, now: number): AppState {
   const advanced = advanceTo(state, now);
-  return {
-    ...advanced,
-    actions: applyPreset(advanced.actions, preset),
-  };
+  return recomputeFuel(
+    { ...advanced, actions: applyPreset(advanced.actions, preset) },
+    now,
+  );
 }
 
 export function updateActionInState(
@@ -91,10 +93,10 @@ export function updateActionInState(
   now: number,
 ): AppState {
   const advanced = advanceTo(state, now);
-  return {
-    ...advanced,
-    actions: updateAction(advanced.actions, actionId, patch),
-  };
+  return recomputeFuel(
+    { ...advanced, actions: updateAction(advanced.actions, actionId, patch) },
+    now,
+  );
 }
 
 export function addCustomActionInState(
@@ -106,10 +108,13 @@ export function addCustomActionInState(
   if (!canAddAction(advanced.actions) || advanced.actions.length >= MAX_ACTIONS) {
     return advanced;
   }
-  return {
-    ...advanced,
-    actions: [...advanced.actions, createCustomAction(advanced.actions, draft)],
-  };
+  return recomputeFuel(
+    {
+      ...advanced,
+      actions: [...advanced.actions, createCustomAction(advanced.actions, draft)],
+    },
+    now,
+  );
 }
 
 export function removeActionInState(state: AppState, actionId: string, now: number): AppState {
@@ -117,11 +122,14 @@ export function removeActionInState(state: AppState, actionId: string, now: numb
   const target = advanced.actions.find((action) => action.id === actionId);
   if (!target || target.kind !== 'custom') return advanced;
 
-  return {
-    ...advanced,
-    actions: removeCustomAction(advanced.actions, actionId),
-    logs: advanced.logs.filter((log) => log.actionId !== actionId),
-  };
+  return recomputeFuel(
+    {
+      ...advanced,
+      actions: removeCustomAction(advanced.actions, actionId),
+      logs: advanced.logs.filter((log) => log.actionId !== actionId),
+    },
+    now,
+  );
 }
 
 export function updateSettingsInState(
@@ -133,23 +141,6 @@ export function updateSettingsInState(
   return {
     ...advanced,
     settings: { ...advanced.settings, ...patch },
-  };
-}
-
-/**
- * Jump the tank to a specific level for previewing warning and empty states.
- * Normal threshold flags apply, so crossing a threshold fires alerts.
- */
-export function previewFuelInState(state: AppState, level: number, now: number): AppState {
-  const advanced = advanceTo(state, now);
-  const fuel = clampFuel(level);
-  const alerts = nextAlertState(advanced.alerts, advanced.fuel, fuel);
-  const history = upsertHistory(advanced.history, dateKey(now), fuel);
-  return {
-    ...advanced,
-    fuel,
-    alerts,
-    history,
   };
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActionPatch } from '../domain/actions';
 import { LOW_FUEL_THRESHOLD } from '../domain/constants';
+import { clampFuel } from '../domain/fuel';
 import type {
   AlertPermission,
   AppState,
@@ -23,7 +24,6 @@ import {
   alertEventsForTransition,
   applyPresetInState,
   logActionAt,
-  previewFuelInState,
   removeActionInState,
   updateActionInState,
   updateSettingsInState,
@@ -45,16 +45,18 @@ function bootState(now: number): BootResult {
       pendingAlerts: alertEventsForTransition(stored, advanced),
     };
   }
-  return { state: createSampleState(now), pendingAlerts: [] };
+  return { state: createFreshState(now), pendingAlerts: [] };
 }
 
 export interface FillBurst {
   key: number;
-  amount: number;
+  label: string;
 }
 
 export interface BodyFuelController {
   state: AppState;
+  /** Fuel shown on the gauge. A preview may temporarily override the real tank. */
+  displayFuel: number;
   notificationPermission: AlertPermission;
   fillBurst: FillBurst | null;
   emptyPulse: number;
@@ -83,15 +85,25 @@ export function useBodyFuel(): BodyFuelController {
   );
   const [fillBurst, setFillBurst] = useState<FillBurst | null>(null);
   const [emptyPulse, setEmptyPulse] = useState(0);
+  const [previewLevel, setPreviewLevel] = useState<number | null>(null);
 
   const stateRef = useRef(state);
   stateRef.current = state;
 
   const fillTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
+  const previewTimerRef = useRef<number | null>(null);
   const fillCounterRef = useRef(0);
   const pendingFiredRef = useRef(false);
   const previousStateRef = useRef<AppState | null>(null);
+
+  const clearPreview = useCallback(() => {
+    setPreviewLevel(null);
+    if (previewTimerRef.current !== null) {
+      window.clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = null;
+    }
+  }, []);
 
   const runAlert = useCallback((event: FuelAlertEvent, settings: Settings) => {
     if (settings.toneEnabled) {
@@ -174,6 +186,7 @@ export function useBodyFuel(): BodyFuelController {
     () => () => {
       if (fillTimerRef.current !== null) window.clearTimeout(fillTimerRef.current);
       if (pulseTimerRef.current !== null) window.clearTimeout(pulseTimerRef.current);
+      if (previewTimerRef.current !== null) window.clearTimeout(previewTimerRef.current);
     },
     [],
   );
@@ -183,17 +196,18 @@ export function useBodyFuel(): BodyFuelController {
     const action = stateRef.current.actions.find(
       (item) => item.id === actionId && item.enabled,
     );
+    clearPreview();
     setState((previous) => logActionAt(previous, actionId, now));
     if (!action) return;
 
     fillCounterRef.current += 1;
-    setFillBurst({ key: fillCounterRef.current, amount: action.fuel });
+    setFillBurst({ key: fillCounterRef.current, label: 'Logged' });
     if (fillTimerRef.current !== null) window.clearTimeout(fillTimerRef.current);
     fillTimerRef.current = window.setTimeout(() => {
       setFillBurst(null);
       fillTimerRef.current = null;
     }, 1400);
-  }, []);
+  }, [clearPreview]);
 
   const selectPreset = useCallback((preset: PresetId) => {
     const now = Date.now();
@@ -249,18 +263,22 @@ export function useBodyFuel(): BodyFuelController {
 
   const previewFuel = useCallback(
     (level: number) => {
-      const now = Date.now();
-      const previous = stateRef.current;
-      const next = previewFuelInState(previous, level, now);
-      const events = alertEventsForTransition(previous, next);
-      stateRef.current = next;
-      setState(next);
+      const clamped = clampFuel(level);
+      setPreviewLevel(clamped);
 
       // Previewing the same warning twice should still give feedback.
-      if (events.length === 0 && level <= LOW_FUEL_THRESHOLD) {
-        const kind = level <= 0 ? 'empty' : 'low';
-        runAlert({ kind, fuel: level }, previous.settings);
+      if (clamped <= LOW_FUEL_THRESHOLD) {
+        const kind = clamped <= 0 ? 'empty' : 'low';
+        runAlert({ kind, fuel: clamped }, stateRef.current.settings);
       }
+
+      // A preview is a temporary display override; it never writes fuel or
+      // history, and it clears itself so the real tank cannot stay hidden.
+      if (previewTimerRef.current !== null) window.clearTimeout(previewTimerRef.current);
+      previewTimerRef.current = window.setTimeout(() => {
+        setPreviewLevel(null);
+        previewTimerRef.current = null;
+      }, 6000);
     },
     [runAlert],
   );
@@ -269,21 +287,24 @@ export function useBodyFuel(): BodyFuelController {
     const now = Date.now();
     const next = createFreshState(now);
     clearStoredState();
+    clearPreview();
     stateRef.current = next;
     setState(next);
     setFillBurst(null);
-  }, []);
+  }, [clearPreview]);
 
   const restoreSample = useCallback(() => {
     const now = Date.now();
     const next = createSampleState(now);
+    clearPreview();
     stateRef.current = next;
     setState(next);
     setFillBurst(null);
-  }, []);
+  }, [clearPreview]);
 
   return {
     state,
+    displayFuel: previewLevel ?? state.fuel,
     notificationPermission,
     fillBurst,
     emptyPulse,

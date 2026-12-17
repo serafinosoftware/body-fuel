@@ -9,11 +9,13 @@ interface ReportChartProps {
 }
 
 const ACCENT: Record<TrendSummary['direction'], string> = {
-  up: '#1F6B49',
-  down: '#9B2423',
-  steady: '#2B5B45',
-  insufficient: '#6B756C',
+  up: '#7AD3A0',
+  down: '#FF9086',
+  steady: '#A9BAB0',
+  insufficient: '#7F8F86',
 };
+
+const CHART_SURFACE = '#121A15';
 
 const WIDTH = 340;
 const HEIGHT = 202;
@@ -88,13 +90,13 @@ export function ReportChart({ report }: ReportChartProps) {
   return (
     <figure className="report-chart">
       <figcaption className="sr-only">
-        Fuel level chart. {trendHeadline(report.trend)}. {trendDetail(report.trend)}
+        Fuel history chart. {trendHeadline(report.trend)}. {trendDetail(report.trend)}
       </figcaption>
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         className="chart-svg"
         role="img"
-        aria-label={`Fuel level over the last ${report.rangeDays} days. ${trendHeadline(
+        aria-label={`Fuel history over the last ${report.rangeDays} days. ${trendHeadline(
           report.trend,
         )}. ${trendDetail(report.trend)}`}
       >
@@ -114,7 +116,7 @@ export function ReportChart({ report }: ReportChartProps) {
                 y1={y}
                 x2={LEFT + PLOT_WIDTH}
                 y2={y}
-                stroke="#E8E1D4"
+                stroke="rgba(244, 239, 227, 0.11)"
                 strokeWidth="1"
               />
               <text x={LEFT - 8} y={y + 4} textAnchor="end" className="chart-axis-label">
@@ -166,9 +168,9 @@ export function ReportChart({ report }: ReportChartProps) {
                   cx={point.x}
                   cy={point.y}
                   r="4.8"
-                  fill={accent}
-                  stroke="#FFFFFF"
-                  strokeWidth="2.4"
+                  fill={CHART_SURFACE}
+                  stroke={accent}
+                  strokeWidth="2.8"
                 />
               </g>
             );
@@ -179,7 +181,7 @@ export function ReportChart({ report }: ReportChartProps) {
               cx={point.x}
               cy={point.y}
               r={total > 14 ? 2.5 : 3.2}
-              fill="#FFFFFF"
+              fill={CHART_SURFACE}
               stroke={accent}
               strokeWidth="2"
             />

@@ -15,10 +15,8 @@ export interface FuelAction {
   icon: string;
   enabled: boolean;
   period: Period;
-  /** Minimum number of completions per period. */
+  /** Required number of completions per period. */
   target: number;
-  /** Fuel percentage added for each logged completion. */
-  fuel: number;
 }
 
 export interface ActionLog {
@@ -47,6 +45,8 @@ export interface AppState {
   version: 1;
   fuel: number;
   lastUpdated: number;
+  /** When this account started. Windows before this are not counted. */
+  startedAt: number;
   actions: FuelAction[];
   logs: ActionLog[];
   history: HistoryPoint[];
@@ -107,6 +107,6 @@ export interface ReportSummary {
 
 export type AlertPermission = NotificationPermission | 'unsupported';
 
-export type TabId = 'gauge' | 'report' | 'setup';
+export type TabId = 'gauge' | 'fillup' | 'report' | 'setup';
 
 export type ReportRange = 7 | 30;

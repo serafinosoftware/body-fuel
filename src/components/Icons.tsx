@@ -29,6 +29,16 @@ export function GaugeIcon(props: IconProps) {
   );
 }
 
+export function FillUpIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 8.2v7.6" />
+      <path d="M8.2 12h7.6" />
+    </svg>
+  );
+}
+
 export function ChartIcon(props: IconProps) {
   return (
     <svg {...baseProps(props)}>

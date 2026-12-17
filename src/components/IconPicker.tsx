@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { ACTION_ICON_CHOICES } from '../domain/constants';
 import { CloseIcon } from './Icons';
 
@@ -32,7 +33,7 @@ export function IconPicker({ open, currentIcon, title, onPick, onClose }: IconPi
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div className="sheet-overlay" role="presentation" onClick={onClose}>
       <div
         className="sheet"
@@ -71,6 +72,7 @@ export function IconPicker({ open, currentIcon, title, onPick, onClose }: IconPi
           })}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

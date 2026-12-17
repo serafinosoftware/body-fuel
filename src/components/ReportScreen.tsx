@@ -78,9 +78,9 @@ export function ReportScreen({ report, range, onRangeChange }: ReportScreenProps
         </div>
       </section>
 
-      <section className="chart-card" aria-label="Fuel level chart">
+      <section className="chart-card" aria-label="Fuel history chart">
         <div className="chart-head">
-          <h2 className="chart-title">Fuel level</h2>
+          <h2 className="chart-title">Fuel history</h2>
           <span className="chart-legend">
             <span className="legend-swatch" aria-hidden="true" />
             Low fuel 20%

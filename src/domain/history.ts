@@ -1,7 +1,6 @@
-import { DRAIN_PER_MS } from './constants';
 import { dateKey, shiftDateKey, startOfDay } from './dates';
-import { clampFuel } from './fuel';
-import type { HistoryPoint } from './types';
+import { clampFuel, computeFuel, fuelAtDayEnd } from './fuel';
+import type { ActionLog, FuelAction, HistoryPoint } from './types';
 
 export const HISTORY_RETENTION_DAYS = 180;
 
@@ -30,9 +29,9 @@ export function upsertHistory(
 export function backfillHistory(
   history: HistoryPoint[],
   fromTs: number,
-  fuelAtFrom: number,
   toTs: number,
-  finalFuel: number,
+  fuelAtEndOfDay: (dayStart: number) => number,
+  currentFuel: number,
 ): HistoryPoint[] {
   if (toTs < fromTs) return history;
 
@@ -41,23 +40,49 @@ export function backfillHistory(
   const endKey = dateKey(toTs);
 
   if (startKey === endKey) {
-    return upsertHistory(next, endKey, finalFuel);
+    return upsertHistory(next, endKey, currentFuel);
   }
 
   let cursor = startKey;
   let guard = 0;
   while (cursor < endKey && guard < 4000) {
-    // Last millisecond of this local day.
-    const boundaryKey = shiftDateKey(cursor, 1);
-    const [year, month, day] = boundaryKey.split('-').map(Number);
-    const boundaryTs = new Date(year, month - 1, day, 0, 0, 0, 0).getTime() - 1;
-    const snapshot = clampFuel(fuelAtFrom - DRAIN_PER_MS * (boundaryTs - fromTs));
-    next = upsertHistory(next, cursor, snapshot);
-    cursor = boundaryKey;
+    next = upsertHistory(next, cursor, fuelAtEndOfDay(dayStartForKey(cursor)));
+    cursor = shiftDateKey(cursor, 1);
     guard += 1;
   }
 
-  return upsertHistory(next, endKey, finalFuel);
+  return upsertHistory(next, endKey, currentFuel);
+}
+
+/** Build a fresh daily history from logs and the current compliance rules. */
+export function rebuildHistory(
+  actions: FuelAction[],
+  logs: ActionLog[],
+  startedAt: number,
+  now: number,
+): HistoryPoint[] {
+  const startKey = dateKey(startedAt);
+  const endKey = dateKey(now);
+  const todayFuel = computeFuel(actions, logs, startedAt, now);
+  let history: HistoryPoint[] = [];
+  let cursor = startKey;
+  let guard = 0;
+
+  while (cursor <= endKey && guard < 4000) {
+    if (cursor === endKey) {
+      history = upsertHistory(history, cursor, todayFuel);
+    } else {
+      history = upsertHistory(
+        history,
+        cursor,
+        fuelAtDayEnd(actions, logs, startedAt, dayStartForKey(cursor)),
+      );
+    }
+    cursor = shiftDateKey(cursor, 1);
+    guard += 1;
+  }
+
+  return history;
 }
 
 export function pruneHistory(history: HistoryPoint[], now: number): HistoryPoint[] {

@@ -11,7 +11,7 @@ export default defineConfig({
       filename: 'sw.ts',
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['fuel-pump.svg'],
+      includeAssets: ['fuel-pump.svg', 'favicon.svg'],
       devOptions: {
         enabled: true,
         type: 'module',
@@ -22,8 +22,8 @@ export default defineConfig({
         short_name: 'Body Fuel',
         description:
           'A fuel gauge for your body. Log daily and weekly actions to keep your tank full.',
-        theme_color: '#16231C',
-        background_color: '#F2EEE4',
+        theme_color: '#0B110E',
+        background_color: '#0B110E',
         display: 'standalone',
         orientation: 'portrait-primary',
         start_url: '/',

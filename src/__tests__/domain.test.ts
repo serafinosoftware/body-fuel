@@ -12,48 +12,67 @@ import {
   updateAction,
 } from '../domain/actions';
 import {
+  ACTION_ICON_CHOICES,
   DANGER_COLOR,
-  DRAIN_PER_DAY,
+  FUEL_BAR_COUNT,
   FUEL_CAPACITY,
   LOW_FUEL_THRESHOLD,
   MAX_ACTIONS,
   WARNING_COLOR,
 } from '../domain/constants';
 import {
-  applyFill,
   clampFuel,
-  fuelAfterElapsed,
+  computeFuel,
+  fuelAtDayEnd,
+  fuelBarCount,
   getFuelStatus,
   getNewAlerts,
   nextAlertState,
   NO_ALERTS,
+  windowPassed,
+  windowStatusAt,
 } from '../domain/fuel';
 import { dayStartForKey } from '../domain/history';
-import type { FuelAction } from '../domain/types';
+import type { ActionLog, FuelAction } from '../domain/types';
 
 const local = (y: number, m: number, d: number, h = 12, min = 0) =>
   new Date(y, m - 1, d, h, min, 0, 0).getTime();
 
-describe('official constants and fuel math', () => {
+function log(actionId: string, at: number, id = `${actionId}-${at}`): ActionLog {
+  return { id, actionId, at };
+}
+
+function completeDailyLogs(dayStart: number): ActionLog[] {
+  return [
+    log('drink', dayStart + 8 * 60 * 60 * 1000, 'drink-1'),
+    log('drink', dayStart + 15 * 60 * 60 * 1000, 'drink-2'),
+    log('meal', dayStart + 12 * 60 * 60 * 1000, 'meal-1'),
+    log('meal', dayStart + 18 * 60 * 60 * 1000, 'meal-2'),
+  ];
+}
+
+const criticalActions = createPresetActions('critical');
+const basicsActions = createPresetActions('basics');
+const weeklyActions = basicsActions.filter(
+  (action): action is FuelAction => action.enabled && action.period === 'weekly',
+);
+
+describe('official constants and fuel display', () => {
   it('uses the official warning and danger colors', () => {
     expect(WARNING_COLOR).toBe('#F9A900');
     expect(DANGER_COLOR).toBe('#9B2423');
   });
 
-  it('drains 18% per day (16% daily + 14% weekly)', () => {
-    expect(DRAIN_PER_DAY).toBeCloseTo(18, 5);
-    const day = 24 * 60 * 60 * 1000;
-    expect(fuelAfterElapsed(100, day)).toBeCloseTo(82, 1);
-    expect(fuelAfterElapsed(100, day * 7)).toBeCloseTo(0, 1);
+  it('offers praying hands instead of a meditation icon', () => {
+    expect(ACTION_ICON_CHOICES).toContain('🙏');
+    expect(ACTION_ICON_CHOICES).not.toContain('🧘');
   });
 
-  it('clamps fuel between 0 and 100 and caps fills', () => {
+  it('clamps fuel between 0 and 100', () => {
     expect(clampFuel(-4)).toBe(0);
     expect(clampFuel(140)).toBe(100);
     expect(clampFuel(Number.NaN)).toBe(0);
-    expect(applyFill(95, 12)).toBe(FUEL_CAPACITY);
-    expect(applyFill(50, 0)).toBe(50);
-    expect(applyFill(50, -5)).toBe(50);
+    expect(clampFuel(52.345)).toBe(52.35);
   });
 
   it('detects fuel status thresholds', () => {
@@ -62,6 +81,154 @@ describe('official constants and fuel math', () => {
     expect(getFuelStatus(LOW_FUEL_THRESHOLD)).toBe('low');
     expect(getFuelStatus(0.5)).toBe('low');
     expect(getFuelStatus(0)).toBe('empty');
+  });
+
+  it('lights whole bars only, with no partial bar', () => {
+    expect(FUEL_BAR_COUNT).toBe(10);
+    expect(fuelBarCount(0)).toBe(0);
+    expect(fuelBarCount(0.01)).toBe(1);
+    expect(fuelBarCount(10)).toBe(1);
+    expect(fuelBarCount(10.01)).toBe(2);
+    expect(fuelBarCount(20)).toBe(2);
+    expect(fuelBarCount(52)).toBe(6);
+    expect(fuelBarCount(100)).toBe(10);
+    expect(fuelBarCount(140)).toBe(10);
+    expect(fuelBarCount(-5)).toBe(0);
+  });
+});
+
+describe('mandatory task windows', () => {
+  const dayStart = local(2026, 3, 11, 0);
+  const at = (h: number, m = 0) => local(2026, 3, 11, h, m);
+  const startedAt = dayStart;
+
+  it('drains evenly from full to empty while no targets are met', () => {
+    const start = windowStatusAt(criticalActions, [], startedAt, 'daily', dayStart);
+    expect(start?.fuel).toBe(FUEL_CAPACITY);
+
+    const noon = windowStatusAt(criticalActions, [], startedAt, 'daily', at(12));
+    expect(noon?.fuel).toBeCloseTo(50, 1);
+
+    const evening = windowStatusAt(criticalActions, [], startedAt, 'daily', at(18));
+    expect(evening?.fuel).toBeCloseTo(25, 1);
+
+    const late = windowStatusAt(criticalActions, [], startedAt, 'daily', at(23, 59));
+    expect(late?.fuel).toBeLessThan(1);
+  });
+
+  it('fills to full only when every daily target is met', () => {
+    const logs = completeDailyLogs(dayStart);
+    const status = windowStatusAt(criticalActions, logs, startedAt, 'daily', at(12));
+    expect(status?.complete).toBe(true);
+    expect(status?.fuel).toBe(100);
+    expect(windowPassed(criticalActions, logs, 'daily', dayStart, local(2026, 3, 12, 0))).toBe(
+      true,
+    );
+  });
+
+  it('caps each action and never lets extra completions cover another task', () => {
+    const onlyDrinks = [
+      log('drink', at(8), 'drink-1'),
+      log('drink', at(9), 'drink-2'),
+      log('drink', at(10), 'drink-3'),
+      log('drink', at(11), 'drink-4'),
+      log('drink', at(12), 'drink-5'),
+    ];
+    const status = windowStatusAt(criticalActions, onlyDrinks, startedAt, 'daily', at(18));
+    expect(status?.required).toBe(4);
+    expect(status?.completed).toBe(2);
+    expect(status?.progress).toBe(0.5);
+    expect(status?.complete).toBe(false);
+    // At 18:00 the even drain would be 25%, but half the required work is done.
+    expect(status?.fuel).toBe(50);
+  });
+
+  it('requires weekly targets too and uses the weaker window', () => {
+    const weekStart = local(2026, 3, 8, 0);
+    const tuesdayNoon = local(2026, 3, 10, 12);
+    const dailyLogs = completeDailyLogs(local(2026, 3, 10, 0));
+
+    const weekly = windowStatusAt(
+      weeklyActions,
+      [],
+      weekStart,
+      'weekly',
+      tuesdayNoon,
+    );
+    expect(weekly?.complete).toBe(false);
+    expect(weekly!.fuel).toBeGreaterThan(60);
+    expect(weekly!.fuel).toBeLessThan(70);
+
+    const combined = computeFuel(basicsActions, dailyLogs, weekStart, tuesdayNoon);
+    expect(combined).toBeCloseTo(weekly!.fuel, 1);
+    expect(combined).toBeLessThan(100);
+
+    const weeklyDone = [
+      ...dailyLogs,
+      log('shower', local(2026, 3, 8, 10), 'shower-1'),
+      log('laundry', local(2026, 3, 8, 19), 'laundry-1'),
+    ];
+    expect(computeFuel(basicsActions, weeklyDone, weekStart, tuesdayNoon)).toBe(100);
+  });
+
+  it('carries a kept window forward full and a missed window forward empty', () => {
+    const dayOne = local(2026, 3, 10, 0);
+    const dayTwo = local(2026, 3, 11, 0);
+    const accountStart = local(2026, 3, 9, 0);
+
+    const kept = windowStatusAt(
+      criticalActions,
+      completeDailyLogs(dayOne),
+      accountStart,
+      'daily',
+      dayTwo,
+    );
+    expect(kept?.startFuel).toBe(100);
+    expect(kept?.fuel).toBe(100);
+
+    const missed = windowStatusAt(
+      criticalActions,
+      [log('drink', dayOne + 8 * 60 * 60 * 1000, 'only-drink')],
+      accountStart,
+      'daily',
+      dayTwo,
+    );
+    expect(missed?.startFuel).toBe(0);
+    expect(missed?.fuel).toBe(0);
+  });
+
+  it('does not punish a partial first window when the next one starts', () => {
+    const partialStart = local(2026, 3, 10, 12);
+    const nextDay = local(2026, 3, 11, 0);
+    const status = windowStatusAt(criticalActions, [], partialStart, 'daily', nextDay);
+    expect(status?.startFuel).toBe(100);
+    expect(status?.fuel).toBe(100);
+  });
+
+  it('imposes no constraint when a period has no enabled actions', () => {
+    expect(computeFuel([], [], local(2026, 3, 11, 0), local(2026, 3, 11, 12))).toBe(100);
+    expect(computeFuel(weeklyActions, [], local(2026, 3, 8, 0), local(2026, 3, 10, 12))).toBeLessThan(
+      100,
+    );
+  });
+
+  it('resolves completed days to full and missed days to empty in history', () => {
+    expect(fuelAtDayEnd(criticalActions, completeDailyLogs(dayStart), startedAt, dayStart)).toBe(
+      100,
+    );
+    expect(fuelAtDayEnd(criticalActions, [], startedAt, dayStart)).toBe(0);
+  });
+
+  it('resolves an incomplete weekly target to empty at the end of the week', () => {
+    const weekStart = local(2026, 3, 8, 0);
+    const saturday = local(2026, 3, 14, 0);
+    expect(fuelAtDayEnd(weeklyActions, [], weekStart, saturday)).toBe(0);
+
+    const weeklyDone = [
+      log('shower', local(2026, 3, 8, 10), 'shower-1'),
+      log('laundry', local(2026, 3, 8, 19), 'laundry-1'),
+    ];
+    expect(fuelAtDayEnd(weeklyActions, weeklyDone, weekStart, saturday)).toBe(100);
   });
 });
 
@@ -119,7 +286,7 @@ describe('actions and presets', () => {
     let actions = createPresetActions('basics');
     actions = [
       ...actions,
-      createCustomAction(actions, { name: 'Stretch', icon: '🧘', period: 'daily', target: 3 }),
+      createCustomAction(actions, { name: 'Stretch', icon: '🙏', period: 'daily', target: 3 }),
     ];
     actions = updateAction(actions, 'meal', { target: 4 });
     expect(detectPreset(actions)).toBe('custom');
@@ -144,12 +311,14 @@ describe('actions and presets', () => {
       icon: '💊',
       period: 'weekly',
       target: 12,
-      fuel: 10,
       enabled: true,
     });
     const withCustom = [...base, custom];
     const edited = updateAction(withCustom, custom.id, { period: 'daily', target: 0 });
-    expect(edited.find((a) => a.id === custom.id)).toMatchObject({ period: 'daily', target: 1, fuel: 8 });
+    expect(edited.find((a) => a.id === custom.id)).toMatchObject({
+      period: 'daily',
+      target: 1,
+    });
     const trimmed = removeCustomAction(edited, custom.id);
     expect(trimmed.some((a) => a.id === custom.id)).toBe(false);
     expect(removeCustomAction(edited, 'meal').some((a) => a.id === 'meal')).toBe(true);

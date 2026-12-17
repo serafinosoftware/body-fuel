@@ -1,10 +1,8 @@
 import {
-  FUEL_BY_KIND,
   MAX_ACTIONS,
   MAX_ACTION_TARGET,
   PRESET_ACTION_SEEDS,
   PRESET_META,
-  defaultCustomFuel,
 } from './constants';
 import { addCalendarDays, nextDayStart, startOfDay, startOfWeek } from './dates';
 import type {
@@ -46,8 +44,7 @@ function matchesPresetSeed(action: FuelAction, kind: ActionKind): boolean {
     action.name === seed.name &&
     action.icon === seed.icon &&
     action.period === seed.period &&
-    action.target === seed.target &&
-    action.fuel === seed.fuel
+    action.target === seed.target
   );
 }
 
@@ -111,7 +108,6 @@ export function createCustomAction(actions: FuelAction[], draft: ActionDraft = {
     enabled: true,
     period,
     target,
-    fuel: defaultCustomFuel(period),
   };
 }
 
@@ -132,9 +128,6 @@ export function updateAction(
     if (patch.target !== undefined) next.target = clampTarget(patch.target);
     if (patch.period !== undefined && patch.period !== action.period) {
       next.period = patch.period;
-      if (action.kind === 'custom') {
-        next.fuel = defaultCustomFuel(patch.period);
-      }
     }
     return next;
   });
@@ -212,8 +205,4 @@ export function periodLabel(period: Period): 'today' | 'this week' {
 
 export function periodNoun(period: Period): 'daily' | 'weekly' {
   return period === 'daily' ? 'daily' : 'weekly';
-}
-
-export function actionFuelFor(kind: ActionKind): number {
-  return FUEL_BY_KIND[kind];
 }

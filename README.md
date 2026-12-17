@@ -1,22 +1,21 @@
 # Body Fuel
 
-A mobile-first fuel gauge for your body. Log everyday and weekly actions to refill the tank, and get a clear warning before it runs dry.
+A dark, mobile-first fuel gauge for your body. Log everyday and weekly actions to refill the tank, and get a clear warning before it runs dry.
 
 Body Fuel is an installable, offline-capable PWA built with Vite, React, and TypeScript. All state, business rules, persistence, and device side effects live in pure TypeScript modules under `src/domain`, `src/state`, and `src/services`; the React components are presentational.
 
 ## How it works
 
-- **Fuel drains continuously.** The tank burns about **18% per day**: 16% spread across each day plus 14% spread across each week. It never drops below 0%.
-- **Filling up.** Logging a completion adds fuel immediately. Going past the minimum still adds fuel — the minimum is a goal, not a cap.
-  - Caffeine-free drink: +6%
-  - Meal equivalent: +12%
-  - Shower: +10%
-  - Laundry: +10%
-  - Custom daily action: +8%
-  - Custom weekly action: +10%
+- **Gauge.** The Gauge view shows only the official fuel pump image and a fan of 10 discrete bars. Fuel is displayed in whole bars only — no needle, no percentage, no continuous arc, and no "level", "left", or "good" copy. The gauge card has a solid black background. Lit bars are mint when healthy, Signal Yellow when low, and empty bars dim to red when the tank is empty.
+- **Minimal navigation.** A compact bottom nav switches between **Gauge**, **Fill up**, **Report**, and **Setup**. The Fill up action list lives on its own screen, separate from the gauge.
+- **Every task is required.** Each enabled daily action must reach its target within the day, and each enabled weekly action must reach its target within the week. Extra completions of one action never count toward another. If any active target is missed, that window ends empty.
+- **Smooth drain and refill.** While a window is open, its fuel drains evenly from full to empty over the window. Required completions raise the tank immediately, and finishing every target in a window fills it to 100% until the window closes.
+- **Daily and weekly together.** The gauge shows the weakest active window. Daily and weekly windows are both mandatory; a period with no enabled actions imposes no constraint.
+- **Carryover.** A kept window starts the next one full. A missed window ends empty, so the next window starts empty and only refills as you complete its targets.
+- **Filling up.** On the Fill up screen, logging a completion records it against that action's target. The screen shows progress and a check when a target is met. There are no per-action fuel percentages.
 - **Warnings.**
   - At **20% or less**: a low-fuel warning banner appears, with a warning tone, vibration, and an optional local push notification.
-  - At **0%**: the gauge turns empty, a red danger banner appears with stronger copy, a descending buzz plays, and the screen shakes/flashes.
+  - At **0%**: all gauge bars go dark, a red danger banner appears with stronger copy, a descending buzz plays, and the screen shakes/flashes.
   - Tones, vibration, and notifications fire once when crossing a threshold, then re-arm after refueling above 20%.
 - **Periods.** Daily counts reset at local midnight. Weekly counts start on Sunday (US convention).
 - **Presets.**
@@ -24,18 +23,20 @@ Body Fuel is an installable, offline-capable PWA built with Vite, React, and Typ
   - **Basics**: adds Shower 1×/week and Laundry 1×/week.
   - Custom actions are kept when switching presets.
 - **Setup.** Enable or disable actions, change their icon and name, switch daily/weekly period, set the minimum completions, add custom actions, toggle push notifications and warning tone, send a test warning, preview low/empty/full states, and start fresh or restore sample data.
-- **Report.** A 7-day or 30-day chart shows fuel over time with the 20% warning line. Trend detection labels the direction as **Trending up**, **Trending down**, **Holding steady**, or **Not enough data**, with a points-per-day rate. Summary tiles and per-action consistency bars show how you did.
+- **Report.** A 7-day or 30-day Fuel history chart shows fuel over time with the 20% warning line. Trend detection labels the direction as **Trending up**, **Trending down**, **Holding steady**, or **Not enough data**, with a points-per-day rate. Summary tiles and per-action consistency bars show how you did.
+- **Dark mode.** The whole app, sheet, PWA manifest, and theme-color use a dark palette with a warm off-white text color.
 
 ## First launch and data
 
-- On first launch, the app generates a two-week **sample history** by replaying the real drain/fill rules, so the report and trend are populated right away. Today starts with no logged actions.
+- On first launch, the tank starts full with the Basics preset and no logged actions.
+- Use **Setup → Data → Restore sample** to load a two-week **sample history** evaluated with the real compliance rules, so the report and trend are populated right away.
 - Data is stored on-device in `localStorage` under `body-fuel:state:v1`. Nothing is sent to a server.
-- Use **Setup → Data → Start fresh** to clear history and start at 100%, or **Restore sample** to reload the sample.
+- Use **Setup → Data → Start fresh** to clear history and start a new full tank, or **Restore sample** to reload the sample.
 - Notifications are local only (Notifications API + service worker `showNotification` with a `Notification` fallback). Notification permission is off until you enable it in Setup.
 
 ## Official assets and colors
 
-- **Fuel image:** The official fuel pump emoji artwork (U+26FD) from [Twemoji / jdecked](https://github.com/jdecked/twemoji) is stored unmodified at `public/fuel-pump.svg` (with an attribution comment) and used near the gauge, in the header mark, and in every warning banner. Twemoji graphics are licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Fuel image:** The official standard fuel-gauge symbol is **ISO 7000:2019 reference no. 0245 “Fuel”** (to indicate low fuel and identify the fuel gauge). Its geometry is stored at `public/fuel-pump.svg` and rendered in the header mark, next to the gauge bars, and in every warning banner.
 - **Warning color:** The low-fuel warning uses **Signal Yellow `#F9A900`** (ISO 3864-4 / RAL 1003).
 - **Empty/danger color:** The empty-tank state uses **Signal Red `#9B2423`** (ISO 3864-4 / RAL 3001).
 
@@ -66,6 +67,7 @@ src/
   App.tsx       Tab wiring and controller hookup
   sw.ts         Service worker (precache, update, notification click handling)
 public/
-  fuel-pump.svg Official fuel image (Twemoji U+26FD)
+  fuel-pump.svg Official ISO 7000 no. 0245 fuel symbol
+  favicon.svg   Dark favicon using the ISO 7000 no. 0245 symbol
   icons/        PWA icons (192, 512, maskable 512, apple-touch-icon, badge-72)
 ```

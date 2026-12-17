@@ -1,19 +1,12 @@
-import type { ActionKind, FuelAction, Period, PresetId } from './types';
+import type { ActionKind, FuelAction, PresetId } from './types';
 
 export const APP_NAME = 'Body Fuel';
 export const STORAGE_KEY = 'body-fuel:state:v1';
 
 export const FUEL_CAPACITY = 100;
 export const LOW_FUEL_THRESHOLD = 20;
-
-/** Base burn across the day. */
-export const DAILY_DRAIN_PERCENT = 16;
-/** Extra burn spread across the week. */
-export const WEEKLY_DRAIN_PERCENT = 14;
-/** 16% daily + 14% weekly = 18% per day. */
-export const DRAIN_PER_DAY = DAILY_DRAIN_PERCENT + WEEKLY_DRAIN_PERCENT / 7;
-export const DAY_MS = 86_400_000;
-export const DRAIN_PER_MS = DRAIN_PER_DAY / DAY_MS;
+/** The gauge shows fuel as whole bars only, never a continuous percentage. */
+export const FUEL_BAR_COUNT = 10;
 
 export const MAX_ACTION_TARGET = 12;
 export const MAX_ACTIONS = 12;
@@ -34,18 +27,6 @@ export const DEFAULT_TARGET_BY_KIND: Record<ActionKind, number> = {
   custom: 1,
 };
 
-export const FUEL_BY_KIND: Record<ActionKind, number> = {
-  drink: 6,
-  meal: 12,
-  shower: 10,
-  laundry: 10,
-  custom: 8,
-};
-
-export function defaultCustomFuel(period: Period): number {
-  return period === 'weekly' ? 10 : 8;
-}
-
 type PresetActionSeed = Omit<FuelAction, 'enabled'>;
 
 export const PRESET_ACTION_SEEDS: PresetActionSeed[] = [
@@ -56,7 +37,6 @@ export const PRESET_ACTION_SEEDS: PresetActionSeed[] = [
     icon: '💧',
     period: 'daily',
     target: 2,
-    fuel: FUEL_BY_KIND.drink,
   },
   {
     id: 'meal',
@@ -65,7 +45,6 @@ export const PRESET_ACTION_SEEDS: PresetActionSeed[] = [
     icon: '🍽️',
     period: 'daily',
     target: 2,
-    fuel: FUEL_BY_KIND.meal,
   },
   {
     id: 'shower',
@@ -74,7 +53,6 @@ export const PRESET_ACTION_SEEDS: PresetActionSeed[] = [
     icon: '🚿',
     period: 'weekly',
     target: 1,
-    fuel: FUEL_BY_KIND.shower,
   },
   {
     id: 'laundry',
@@ -83,7 +61,6 @@ export const PRESET_ACTION_SEEDS: PresetActionSeed[] = [
     icon: '🧺',
     period: 'weekly',
     target: 1,
-    fuel: FUEL_BY_KIND.laundry,
   },
 ];
 
@@ -115,7 +92,7 @@ export const ACTION_ICON_CHOICES: string[] = [
   '🧺',
   '🛏️',
   '🚶',
-  '🧘',
+  '🙏',
   '😴',
   '🦷',
   '🧴',

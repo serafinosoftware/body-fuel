@@ -1,6 +1,7 @@
 import { clampTarget, sanitizeActionName } from '../domain/actions';
 import { STORAGE_KEY } from '../domain/constants';
-import { clampFuel, NO_ALERTS } from '../domain/fuel';
+import { clampFuel, computeFuel, NO_ALERTS } from '../domain/fuel';
+import { pruneHistory } from '../domain/history';
 import type {
   ActionKind,
   ActionLog,
@@ -27,7 +28,7 @@ function parseAction(value: unknown): FuelAction | null {
   if (typeof value.icon !== 'string' || value.icon.length === 0) return null;
   if (typeof value.enabled !== 'boolean') return null;
   if (value.period !== 'daily' && value.period !== 'weekly') return null;
-  if (typeof value.target !== 'number' || typeof value.fuel !== 'number') return null;
+  if (typeof value.target !== 'number') return null;
 
   return {
     id: value.id,
@@ -37,7 +38,6 @@ function parseAction(value: unknown): FuelAction | null {
     enabled: value.enabled,
     period: value.period as Period,
     target: clampTarget(value.target),
-    fuel: Math.max(1, Math.min(100, value.fuel)),
   };
 }
 
@@ -75,8 +75,8 @@ function parseAlerts(value: unknown): AlertState {
 export function sanitizeStoredState(value: unknown): AppState | null {
   if (!isRecord(value)) return null;
   if (value.version !== 1) return null;
-  if (typeof value.fuel !== 'number' || !Number.isFinite(value.fuel)) return null;
   if (typeof value.lastUpdated !== 'number' || !Number.isFinite(value.lastUpdated)) return null;
+  if (typeof value.startedAt !== 'number' || !Number.isFinite(value.startedAt)) return null;
   if (!Array.isArray(value.actions) || !Array.isArray(value.logs) || !Array.isArray(value.history)) {
     return null;
   }
@@ -94,13 +94,16 @@ export function sanitizeStoredState(value: unknown): AppState | null {
     (point, index) => index === 0 || point.date !== history[index - 1].date,
   );
 
+  const startedAt = value.startedAt;
+
   return {
     version: 1,
-    fuel: clampFuel(value.fuel),
+    fuel: computeFuel(actions, logs, startedAt, value.lastUpdated),
     lastUpdated: value.lastUpdated,
+    startedAt,
     actions,
     logs,
-    history: dedupedHistory,
+    history: pruneHistory(dedupedHistory, value.lastUpdated),
     settings: parseSettings(value.settings),
     alerts: parseAlerts(value.alerts),
   };

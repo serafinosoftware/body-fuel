@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BottomNav } from './components/BottomNav';
+import { FillUpScreen } from './components/FillUpScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { ReportScreen } from './components/ReportScreen';
 import { SetupScreen } from './components/SetupScreen';
@@ -58,7 +59,13 @@ export default function App() {
         <main id="main-content" className="app-main">
           {tab === 'gauge' && (
             <HomeScreen
-              fuel={state.fuel}
+              fuel={controller.displayFuel}
+              onRefuel={() => setTab('fillup')}
+            />
+          )}
+
+          {tab === 'fillup' && (
+            <FillUpScreen
               actions={state.actions}
               counts={counts}
               fillBurst={controller.fillBurst}
