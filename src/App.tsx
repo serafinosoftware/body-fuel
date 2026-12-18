@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { BottomNav } from './components/BottomNav';
 import { FillUpScreen } from './components/FillUpScreen';
 import { HomeScreen } from './components/HomeScreen';
@@ -105,6 +106,7 @@ export default function App() {
       {controller.emptyPulse > 0 && (
         <div key={controller.emptyPulse} className="empty-flash" aria-hidden="true" />
       )}
+      <Analytics />
     </>
   );
 }
