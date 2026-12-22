@@ -19,6 +19,8 @@
   /* ISO 3864-4 / RAL 1003 Signal Yellow: official warning color. */
   --warning: #f9a900;
   --warning-ink: #15130a;
+  /* Pure amber used for the low-fuel warning icon on black. */
+  --warning-icon: #ffbf00;
   /* ISO 3864-4 / RAL 3001 Signal Red: empty-tank danger color. */
   --danger: #9b2423;
   --danger-bright: #ff9086;
@@ -386,7 +388,9 @@ img {
 }
 
 .fuel-alert-low .fuel-alert-icon {
-  box-shadow: inset 0 0 0 1px rgba(21, 19, 10, 0.12);
+  background: #000;
+  color: var(--warning-icon);
+  box-shadow: inset 0 0 0 1px rgba(255, 191, 0, 0.24);
 }
 
 .fuel-alert-empty .fuel-alert-icon {

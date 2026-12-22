@@ -11,6 +11,7 @@ const ISO_FUEL_STROKES = [
 ];
 const ISO_FUEL_NOZZLE =
   'm125.21 23.179v10.102c3.3851 1.4714 6.7715 2.9434 11.189 6.3945 4.418 3.4511 9.8683 8.8808 13.15 15.35 3.2821 6.4688 4.3957 13.976 5.5098 21.482l18.377-8.5a81.074 81.074 0 0 0-48.227-44.828z';
+const ISO_FUEL_TANK = 'M38.305 84.414h71v87.406h-71z';
 
 /**
  * ISO 7000:2019 reference no. 0245 "Fuel" — the standard fuel-gauge symbol
@@ -33,6 +34,7 @@ export function FuelPumpImage({ size = 40, className }: FuelPumpImageProps) {
           <path key={d} d={d} />
         ))}
       </g>
+      <path fill="currentColor" d={ISO_FUEL_TANK} />
       <path fill="currentColor" d={ISO_FUEL_NOZZLE} />
     </svg>
   );

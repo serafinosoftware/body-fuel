@@ -1,6 +1,9 @@
 import type { AlertKind, AlertPermission } from '../domain/types';
 
-const ICON_URL = '/icons/icon-192.png';
+const NOTIFICATION_ICON_BY_KIND: Record<AlertKind, string> = {
+  low: '/icons/notification-low.png',
+  empty: '/icons/notification-empty.png',
+};
 const BADGE_URL = '/icons/badge-72.png';
 
 type ExtendedNotificationOptions = NotificationOptions & {
@@ -29,6 +32,10 @@ export async function requestNotificationPermission(): Promise<AlertPermission> 
   }
 }
 
+export function alertNotificationIcon(kind: AlertKind): string {
+  return NOTIFICATION_ICON_BY_KIND[kind];
+}
+
 export function alertNotificationCopy(kind: AlertKind, fuel: number): { title: string; body: string } {
   if (kind === 'empty') {
     return {
@@ -49,7 +56,7 @@ export async function sendFuelNotification(kind: AlertKind, fuel: number): Promi
   const { title, body } = alertNotificationCopy(kind, fuel);
   const options: ExtendedNotificationOptions = {
     body,
-    icon: ICON_URL,
+    icon: alertNotificationIcon(kind),
     badge: BADGE_URL,
     tag: `body-fuel-${kind}`,
     renotify: true,

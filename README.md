@@ -17,6 +17,7 @@ Body Fuel is an installable, offline-capable PWA built with Vite, React, and Typ
   - At **20% or less**: a low-fuel warning banner appears, with a warning tone, vibration, and an optional local push notification.
   - At **0%**: all gauge bars go dark, a red danger banner appears with stronger copy, a descending buzz plays, and the screen shakes/flashes.
   - Tones, vibration, and notifications fire once when crossing a threshold, then re-arm after refueling above 20%.
+  - Push notifications use a black-background pump icon colored to match the alert: pure amber `#FFBF00` for low fuel and danger-bright `#FF9086` for empty.
 - **Periods.** Daily counts reset at local midnight. Weekly counts start on Sunday (US convention).
 - **Presets.**
   - **Critical**: Caffeine-free drink 2×/day and Meal equivalent 2×/day.
@@ -37,7 +38,7 @@ Body Fuel is an installable, offline-capable PWA built with Vite, React, and Typ
 ## Official assets and colors
 
 - **Fuel image:** The official standard fuel-gauge symbol is **ISO 7000:2019 reference no. 0245 “Fuel”** (to indicate low fuel and identify the fuel gauge). Its geometry is stored at `public/fuel-pump.svg` and rendered in the header mark, next to the gauge bars, and in every warning banner.
-- **Warning color:** The low-fuel warning uses **Signal Yellow `#F9A900`** (ISO 3864-4 / RAL 1003).
+- **Warning color:** The low-fuel warning banner uses **Signal Yellow `#F9A900`** (ISO 3864-4 / RAL 1003). Its fuel icon is pure amber **`#FFBF00`** on a black tile.
 - **Empty/danger color:** The empty-tank state uses **Signal Red `#9B2423`** (ISO 3864-4 / RAL 3001).
 
 ## Development
@@ -69,5 +70,5 @@ src/
 public/
   fuel-pump.svg Official ISO 7000 no. 0245 fuel symbol
   favicon.svg   Dark favicon using the ISO 7000 no. 0245 symbol
-  icons/        PWA icons (192, 512, maskable 512, apple-touch-icon, badge-72)
+  icons/        PWA icons (192, 512, maskable 512, apple-touch-icon, badge-72) and notification icons
 ```
