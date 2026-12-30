@@ -3,6 +3,7 @@ import { FUEL_BAR_COUNT, FUEL_CAPACITY, LOW_FUEL_THRESHOLD } from './constants';
 import { addCalendarDays, nextDayStart, startOfDay, startOfWeek } from './dates';
 import type {
   ActionLog,
+  AlertKind,
   AlertState,
   FuelAction,
   FuelAlertEvent,
@@ -210,6 +211,21 @@ export function fuelAtDayEnd(
 
   if (values.length === 0) return FUEL_CAPACITY;
   return clampFuel(Math.min(...values));
+}
+
+/**
+ * Alert notifications that should be dismissed after a fill raises fuel.
+ * Empty clears as soon as the tank has any fuel; low clears once fuel is above
+ * the warning threshold. Stale notifications are cleared too, even if the
+ * tank was already above the relevant threshold before the fill.
+ */
+export function alertKindsToClose(previousFuel: number, nextFuel: number): AlertKind[] {
+  if (nextFuel <= previousFuel) return [];
+
+  const kinds: AlertKind[] = [];
+  if (nextFuel > 0) kinds.push('empty');
+  if (nextFuel > LOW_FUEL_THRESHOLD) kinds.push('low');
+  return kinds;
 }
 
 export const NO_ALERTS: AlertState = {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActionPatch } from '../domain/actions';
 import { LOW_FUEL_THRESHOLD } from '../domain/constants';
-import { clampFuel } from '../domain/fuel';
+import { alertKindsToClose, clampFuel } from '../domain/fuel';
 import type {
   AlertPermission,
   AppState,
@@ -11,6 +11,7 @@ import type {
 } from '../domain/types';
 import { vibrateForAlert } from '../services/device';
 import {
+  closeFuelNotifications,
   readNotificationPermission,
   requestNotificationPermission,
   sendFuelNotification,
@@ -140,6 +141,11 @@ export function useBodyFuel(): BodyFuelController {
     if (!previous) return;
     const events = alertEventsForTransition(previous, state);
     for (const event of events) runAlert(event, state.settings);
+
+    const kindsToClose = alertKindsToClose(previous.fuel, state.fuel);
+    if (kindsToClose.length > 0) {
+      void closeFuelNotifications(kindsToClose);
+    }
   }, [state, runAlert]);
 
   // Advance the tank clock on a timer and whenever the app becomes active again.

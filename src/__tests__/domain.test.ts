@@ -21,6 +21,7 @@ import {
   WARNING_COLOR,
 } from '../domain/constants';
 import {
+  alertKindsToClose,
   clampFuel,
   computeFuel,
   fuelAtDayEnd,
@@ -229,6 +230,25 @@ describe('mandatory task windows', () => {
       log('laundry', local(2026, 3, 8, 19), 'laundry-1'),
     ];
     expect(fuelAtDayEnd(weeklyActions, weeklyDone, weekStart, saturday)).toBe(100);
+  });
+});
+
+describe('closing resolved alert notifications', () => {
+  it('closes empty as soon as fuel rises above zero', () => {
+    expect(alertKindsToClose(0, 1)).toEqual(['empty']);
+    expect(alertKindsToClose(0, 0)).toEqual([]);
+    expect(alertKindsToClose(10, 5)).toEqual([]);
+  });
+
+  it('closes low only after fuel rises above the warning threshold', () => {
+    expect(alertKindsToClose(15, 20)).toEqual(['empty']);
+    expect(alertKindsToClose(15, 20.01)).toEqual(['empty', 'low']);
+    expect(alertKindsToClose(0, 25)).toEqual(['empty', 'low']);
+  });
+
+  it('clears stale notifications after any fill raises fuel', () => {
+    expect(alertKindsToClose(50, 100)).toEqual(['empty', 'low']);
+    expect(alertKindsToClose(10, 15)).toEqual(['empty']);
   });
 });
 

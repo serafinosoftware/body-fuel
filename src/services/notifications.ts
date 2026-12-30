@@ -4,7 +4,12 @@ const NOTIFICATION_ICON_BY_KIND: Record<AlertKind, string> = {
   low: '/icons/notification-low.png',
   empty: '/icons/notification-empty.png',
 };
+const NOTIFICATION_TAG_BY_KIND: Record<AlertKind, string> = {
+  low: 'body-fuel-low',
+  empty: 'body-fuel-empty',
+};
 const BADGE_URL = '/icons/badge-72.png';
+const fallbackNotifications = new Map<AlertKind, Notification>();
 
 type ExtendedNotificationOptions = NotificationOptions & {
   vibrate?: number[];
@@ -36,6 +41,10 @@ export function alertNotificationIcon(kind: AlertKind): string {
   return NOTIFICATION_ICON_BY_KIND[kind];
 }
 
+export function alertNotificationTag(kind: AlertKind): string {
+  return NOTIFICATION_TAG_BY_KIND[kind];
+}
+
 export function alertNotificationCopy(kind: AlertKind, fuel: number): { title: string; body: string } {
   if (kind === 'empty') {
     return {
@@ -58,7 +67,7 @@ export async function sendFuelNotification(kind: AlertKind, fuel: number): Promi
     body,
     icon: alertNotificationIcon(kind),
     badge: BADGE_URL,
-    tag: `body-fuel-${kind}`,
+    tag: alertNotificationTag(kind),
     renotify: true,
     requireInteraction: kind === 'empty',
     data: { url: '/', kind },
@@ -78,9 +87,50 @@ export async function sendFuelNotification(kind: AlertKind, fuel: number): Promi
   }
 
   try {
-    new Notification(title, options);
+    fallbackNotifications.get(kind)?.close();
+    const notification = new Notification(title, options);
+    fallbackNotifications.set(kind, notification);
+    notification.addEventListener('close', () => {
+      if (fallbackNotifications.get(kind) === notification) {
+        fallbackNotifications.delete(kind);
+      }
+    });
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Dismiss any existing notifications for the given alert kinds. */
+export async function closeFuelNotifications(kinds: AlertKind[]): Promise<void> {
+  if (kinds.length === 0) return;
+
+  for (const kind of kinds) {
+    fallbackNotifications.get(kind)?.close();
+    fallbackNotifications.delete(kind);
+  }
+
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) return;
+
+    await Promise.all(
+      kinds.map(async (kind) => {
+        const tag = alertNotificationTag(kind);
+        let notifications: readonly Notification[];
+        try {
+          notifications = await registration.getNotifications({ tag });
+        } catch {
+          notifications = await registration.getNotifications();
+        }
+        for (const notification of notifications) {
+          if (notification.tag === tag) notification.close();
+        }
+      }),
+    );
+  } catch {
+    // Notification cleanup should never interfere with refueling.
   }
 }

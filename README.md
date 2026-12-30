@@ -18,6 +18,7 @@ Body Fuel is an installable, offline-capable PWA built with Vite, React, and Typ
   - At **0%**: all gauge bars go dark, a red danger banner appears with stronger copy, a descending buzz plays, and the screen shakes/flashes.
   - Tones, vibration, and notifications fire once when crossing a threshold, then re-arm after refueling above 20%.
   - Push notifications use a black-background pump icon colored to match the alert: pure amber `#FFBF00` for low fuel and danger-bright `#FF9086` for empty.
+  - Refueling dismisses resolved notifications: empty closes once fuel rises above 0%, and low closes once fuel rises above 20%.
 - **Periods.** Daily counts reset at local midnight. Weekly counts start on Sunday (US convention).
 - **Presets.**
   - **Critical**: Caffeine-free drink 2×/day and Meal equivalent 2×/day.
