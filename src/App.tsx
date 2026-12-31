@@ -10,9 +10,11 @@ import { countAllForCurrentPeriods } from './domain/actions';
 import { buildReport } from './domain/report';
 import type { ReportRange, TabId } from './domain/types';
 import { useBodyFuel } from './state/useBodyFuel';
+import { useInstallPrompt } from './state/useInstallPrompt';
 
 export default function App() {
   const controller = useBodyFuel();
+  const installPrompt = useInstallPrompt();
   const { state } = controller;
   const now = state.lastUpdated;
 
@@ -62,6 +64,11 @@ export default function App() {
             <HomeScreen
               fuel={controller.displayFuel}
               onRefuel={() => setTab('fillup')}
+              installMode={installPrompt.mode}
+              onInstall={() => {
+                void installPrompt.install();
+              }}
+              onDismissInstall={installPrompt.dismiss}
             />
           )}
 

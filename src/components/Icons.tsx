@@ -154,3 +154,23 @@ export function BoltIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function InstallIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <path d="M12 4v10" />
+      <path d="m8.2 10.2 3.8 3.8 3.8-3.8" />
+      <path d="M5.5 18.5h13" />
+    </svg>
+  );
+}
+
+export function ShareIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <path d="M12 4v11" />
+      <path d="m8.2 7.8 3.8-3.8 3.8 3.8" />
+      <path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 17.5 11H16" />
+    </svg>
+  );
+}

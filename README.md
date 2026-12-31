@@ -8,6 +8,7 @@ Body Fuel is an installable, offline-capable PWA built with Vite, React, and Typ
 
 - **Gauge.** The Gauge view shows only the official fuel pump image and a fan of 10 discrete bars. Fuel is displayed in whole bars only — no needle, no percentage, no continuous arc, and no "level", "left", or "good" copy. The gauge card has a solid black background. Lit bars are mint when healthy, Signal Yellow when low, and empty bars dim to red when the tank is empty.
 - **Minimal navigation.** A compact bottom nav switches between **Gauge**, **Fill up**, **Report**, and **Setup**. The Fill up action list lives on its own screen, separate from the gauge.
+- **Install prompt.** When Body Fuel is not running as an installed app, the Gauge screen offers an install card. Supported browsers show an **Install app** button that opens the native install dialog; iOS shows Share → Add to Home Screen instructions; other browsers show a browser-menu hint. Dismissing hides the prompt on that device, and installed/standalone launches hide it automatically.
 - **Every task is required.** Each enabled daily action must reach its target within the day, and each enabled weekly action must reach its target within the week. Extra completions of one action never count toward another. If any active target is missed, that window ends empty.
 - **Smooth drain and refill.** While a window is open, its fuel drains evenly from full to empty over the window. Required completions raise the tank immediately, and finishing every target in a window fills it to 100% until the window closes.
 - **Daily and weekly together.** The gauge shows the weakest active window. Daily and weekly windows are both mandatory; a period with no enabled actions imposes no constraint.
@@ -63,7 +64,7 @@ The production build uses `vite-plugin-pwa` with an `injectManifest` service wor
 src/
   domain/       Pure rules: types, constants, dates, fuel math, actions/presets, history, report/trends
   state/        Pure transitions, seed/sample generator, localStorage sanitization, React controller hook
-  services/     Browser side effects: notifications, synthesized Web Audio tones, vibration
+  services/     Browser side effects: notifications, install prompt, synthesized Web Audio tones, vibration
   components/   Presentational React components and icons
   __tests__/    Domain, state, and report unit tests
   App.tsx       Tab wiring and controller hookup
